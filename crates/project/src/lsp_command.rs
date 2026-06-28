@@ -301,6 +301,15 @@ pub(crate) struct GetCodeLens;
 #[derive(Debug, Copy, Clone)]
 pub(crate) struct GetDocumentColor;
 
+pub(crate) enum NullableDocumentColorRequest {}
+
+impl lsp::request::Request for NullableDocumentColorRequest {
+    type Params = lsp::DocumentColorParams;
+    type Result = Option<Vec<lsp::ColorInformation>>;
+
+    const METHOD: &'static str = <lsp::request::DocumentColor as lsp::request::Request>::METHOD;
+}
+
 #[derive(Debug, Copy, Clone)]
 pub(crate) struct GetFoldingRanges;
 
@@ -4613,7 +4622,7 @@ impl LspCommand for GetDocumentDiagnostics {
 #[async_trait(?Send)]
 impl LspCommand for GetDocumentColor {
     type Response = Vec<DocumentColor>;
-    type LspRequest = lsp::request::DocumentColor;
+    type LspRequest = NullableDocumentColorRequest;
     type ProtoRequest = proto::GetDocumentColor;
 
     fn display_name(&self) -> &str {
@@ -4648,13 +4657,14 @@ impl LspCommand for GetDocumentColor {
 
     async fn response_from_lsp(
         self,
-        message: Vec<lsp::ColorInformation>,
+        message: Option<Vec<lsp::ColorInformation>>,
         _: Entity<LspStore>,
         _: Entity<Buffer>,
         _: LanguageServerId,
         _: AsyncApp,
     ) -> Result<Self::Response> {
         Ok(message
+            .unwrap_or_default()
             .into_iter()
             .map(|color| DocumentColor {
                 lsp_range: color.range,
